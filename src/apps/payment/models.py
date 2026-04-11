@@ -11,12 +11,20 @@ from src.utils.database import Base
 
 
 class CurrencyEnum(Enum):
+    """
+    Enum representing the supported currencies.
+    """
+
     USD = "USD"
     EUR = "EUR"
     RUB = "RUB"
 
 
 class PaymentStatus(Enum):
+    """
+    Enum representing the possible statuses of a payment.
+    """
+
     PENDING = "pending"
     SUCCEEDED = "succeeded"
     FAILED = "failed"

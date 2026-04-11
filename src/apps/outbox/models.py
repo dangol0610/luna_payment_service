@@ -11,12 +11,20 @@ from src.utils.database import Base
 
 
 class OutboxMessageStatus(Enum):
+    """
+    Enum representing the possible statuses of an outbox message.
+    """
+
     PENDING = "pending"
     PUBLISHED = "published"
     FAILED = "failed"
 
 
 class OutboxMessage(Base):
+    """
+    Model representing an outbox message.
+    """
+
     __tablename__ = "outbox_messages"
 
     id: Mapped[UUID] = mapped_column(UUIDType, primary_key=True, default=uuid4)
