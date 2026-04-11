@@ -35,7 +35,7 @@ class Payment(Base):
         EnumType(CurrencyEnum),
         nullable=False,
     )
-    description: Mapped[str] = mapped_column(String, nullable=True)
+    description: Mapped[str] = mapped_column(String(255), nullable=True)
     meta: Mapped[dict] = mapped_column(JSON, nullable=True)
     status: Mapped[PaymentStatus] = mapped_column(
         EnumType(PaymentStatus),
@@ -48,7 +48,7 @@ class Payment(Base):
         unique=True,
         default=uuid4,
     )
-    webhook_url: Mapped[str] = mapped_column(String, nullable=True)
+    webhook_url: Mapped[str] = mapped_column(String(255), nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
