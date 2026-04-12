@@ -1,0 +1,46 @@
+import asyncio
+
+from faststream.rabbit import RabbitBroker
+from loguru import logger
+
+from src.apps.outbox.repository import OutboxRepository
+from src.utils.database import db
+
+
+async def start_relay_process(broker: RabbitBroker):
+    """Starts the outbox relay process."""
+    if db.session_factory is None:
+        logger.exception("db.session_factory is not set")
+        raise ValueError("db.session_factory is not set")
+    logger.info("Starting relay process")
+    outbox_repo = OutboxRepository()
+    while True:
+        try:
+            async with db.session_factory() as session:
+                pending = await outbox_repo.get_pending_messages(session)
+                for message in pending:
+                    try:
+                        await broker.publish(
+                            message=message.payload,
+                            routing_key=message.event_type,
+                        )
+                        await outbox_repo.mark_published(
+                            session=session,
+                            message_id=message.id,
+                        )
+                        await session.commit()
+                        logger.info(f"Published outbox message {message.id}")
+                    except Exception as e:
+                        await outbox_repo.mark_failed(
+                            session=session,
+                            message_id=message.id,
+                            error_msg=str(e),
+                        )
+                        await session.commit()
+                        logger.error(
+                            f"Failed to publish outbox message {message.id}: {e}"
+                        )
+        except Exception as e:
+            logger.exception(f"Outbox relay process critical error: {e}")
+            await asyncio.sleep(5)
+        await asyncio.sleep(1)

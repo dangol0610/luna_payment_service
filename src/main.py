@@ -16,11 +16,9 @@ async def lifespan(app: FastAPI):
     """
     await db.init()
     logger.info("Database initialized")
-    await publisher.connect()
-    logger.info("RabbitMQ connected")
+
     yield
-    await publisher.close()
-    logger.info("RabbitMQ closed")
+
     await db.close()
     logger.info("Database closed")
 
