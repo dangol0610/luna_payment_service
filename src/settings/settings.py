@@ -24,9 +24,11 @@ class Settings(BaseSettings):
     RABBITMQ_PORT: int = Field(default=5672)
     RABBITMQ_USER: str = Field(default="guest")
     RABBITMQ_PASSWORD: str = Field(default="guest")
+    MESSAGE_CONSUME_MAX_RETRIES: int = Field(default=3)
 
     # API settings
     API_KEY: str = Field(default="")
+    WEBHOOK_MAX_RETRIES: int = Field(default=3)
 
     @property
     def database_url(self) -> str:

@@ -1,4 +1,5 @@
 from datetime import datetime
+from decimal import Decimal
 from enum import Enum
 from uuid import UUID, uuid4
 
@@ -38,7 +39,7 @@ class Payment(Base):
     __tablename__ = "payments"
 
     id: Mapped[UUID] = mapped_column(UUIDType, primary_key=True, default=uuid4)
-    amount: Mapped[float] = mapped_column(DECIMAL(15, 2), nullable=False)
+    amount: Mapped[Decimal] = mapped_column(DECIMAL(15, 2), nullable=False)
     currency: Mapped[CurrencyEnum] = mapped_column(
         EnumType(CurrencyEnum),
         nullable=False,

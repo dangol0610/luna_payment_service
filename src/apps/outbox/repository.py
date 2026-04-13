@@ -18,6 +18,7 @@ class OutboxRepository:
         event_type: str,
         payload: dict,
     ):
+        """Create an outbox message."""
         try:
             stmt = (
                 insert(OutboxMessage)
@@ -35,6 +36,7 @@ class OutboxRepository:
 
     async def get_pending_messages(self, session: AsyncSession) -> list[OutboxMessage]:
         try:
+            """Get pending messages from the outbox. Uses FOR UPDATE SKIP LOCKED to avoid blocking."""
             stmt = (
                 select(OutboxMessage)
                 .where(OutboxMessage.status == OutboxMessageStatus.PENDING)
@@ -48,6 +50,7 @@ class OutboxRepository:
         return list(result.scalars().all())
 
     async def mark_published(self, session: AsyncSession, message_id: UUID) -> None:
+        """Mark a message as published."""
         try:
             stmt = (
                 update(OutboxMessage)
@@ -64,16 +67,31 @@ class OutboxRepository:
         message_id: UUID,
         error_msg: str,
     ) -> None:
+        """Mark a message as failed."""
         try:
             stmt = (
                 update(OutboxMessage)
                 .where(OutboxMessage.id == message_id)
                 .values(
                     status=OutboxMessageStatus.FAILED,
-                    published_at=func.now(),
                     error_message=error_msg,
-                    retry_count=OutboxMessage.retry_count + 1,
                 )
+            )
+            await session.execute(stmt)
+        except SQLAlchemyError:
+            raise DatabaseError
+
+    async def increment_retry_count(
+        self,
+        session: AsyncSession,
+        message_id: UUID,
+    ) -> None:
+        """Increment the retry count for a message."""
+        try:
+            stmt = (
+                update(OutboxMessage)
+                .where(OutboxMessage.id == message_id)
+                .values(retry_count=OutboxMessage.retry_count + 1)
             )
             await session.execute(stmt)
         except SQLAlchemyError:

@@ -10,7 +10,7 @@ from src.apps.payment.schemas import (
     PaymentDetailResponse,
     PaymentResponse,
 )
-from src.utils.exceptions import DatabaseError
+from src.utils.exceptions import DatabaseError, PaymentNotFoundError
 
 
 class PaymentService:
@@ -26,6 +26,7 @@ class PaymentService:
         idempotency_key: UUID,
         payment_data: CreatePaymentDTO,
     ) -> PaymentResponse:
+        """Create a new payment or return an existing one based on the idempotency key."""
         try:
             existing_payment = await self.payment_repo.get_payment_by_idempotency_key(
                 session=session,
@@ -63,11 +64,14 @@ class PaymentService:
         session: AsyncSession,
         payment_id: UUID,
     ) -> PaymentDetailResponse:
+        """Get a payment by payment ID."""
         try:
             payment = await self.payment_repo.get_payment_by_id(
                 session=session,
                 payment_id=payment_id,
             )
+            if payment is None:
+                raise PaymentNotFoundError(f"Payment not found: {payment_id}")
         except DatabaseError:
             logger.exception("Database error occurred while getting payment")
             raise

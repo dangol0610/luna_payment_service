@@ -18,6 +18,7 @@ class PaymentRepository:
         payment_data: CreatePaymentDTO,
         idempotency_key: UUID,
     ) -> Payment:
+        """Create a new payment."""
         try:
             stmt = (
                 insert(Payment)
@@ -41,6 +42,7 @@ class PaymentRepository:
         session: AsyncSession,
         payment_id: UUID,
     ) -> Payment | None:
+        """Get a payment by payment ID."""
         try:
             result = await session.execute(
                 select(Payment).where(Payment.id == payment_id)
@@ -54,6 +56,7 @@ class PaymentRepository:
         session: AsyncSession,
         idempotency_key: UUID,
     ) -> Payment | None:
+        """Get a payment by idempotency key."""
         try:
             result = await session.execute(
                 select(Payment).where(Payment.idempotency_key == idempotency_key)
@@ -68,6 +71,7 @@ class PaymentRepository:
         payment_id: UUID,
         status: PaymentStatus,
     ) -> Payment:
+        """Update the status of a payment."""
         try:
             if not await self.get_payment_by_id(session, payment_id):
                 raise PaymentNotFoundError

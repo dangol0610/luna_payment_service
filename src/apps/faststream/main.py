@@ -10,10 +10,18 @@ from src.apps.faststream.publisher.relay_process import start_relay_process
 from src.settings.settings import settings
 from src.utils.database import db
 
+"""
+Main FastStream app module.
+"""
+
+"""
+RabbitMQ broker instance.
+"""
 broker = RabbitBroker(
     url=settings.rabbitmq_url,
     reconnect_interval=5,
 )
+
 broker.include_router(payments_consumer_router)
 
 
@@ -23,8 +31,7 @@ async def lifespan():
     Lifespan context manager for the FastStream app.
     Initialize database connection, start outbox relay process.
     """
-    await broker.start()
-    logger.info("Broker started")
+
     await db.init()
     logger.info("Database initialized")
 
@@ -37,8 +44,9 @@ async def lifespan():
     logger.info("Relay process cancelled")
     await db.close()
     logger.info("Database closed")
-    await broker.stop()
-    logger.info("Broker stopped")
 
 
+"""
+FastStream app instance.
+"""
 app = FastStream(broker, lifespan=lifespan)

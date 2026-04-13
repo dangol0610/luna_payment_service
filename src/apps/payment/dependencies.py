@@ -14,6 +14,7 @@ def get_payment_repo() -> PaymentRepository:
     return PaymentRepository()
 
 
+"""Dependency injection for the payment repository."""
 PaymentRepositoryDependency = Annotated[PaymentRepository, Depends(get_payment_repo)]
 
 
@@ -25,4 +26,5 @@ def get_payment_service(
     return PaymentService(payment_repo, outbox_repo)
 
 
+"""Dependency injection for the payment service."""
 PaymentServiceDependency = Annotated[PaymentService, Depends(get_payment_service)]

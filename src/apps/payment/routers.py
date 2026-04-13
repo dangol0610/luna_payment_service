@@ -11,7 +11,8 @@ from src.apps.payment.schemas import (
     PaymentResponse,
 )
 from src.utils.dependencies import SessionDependency
-from src.utils.exceptions import DatabaseError
+from src.utils.exceptions import DatabaseError, PaymentNotFoundError
+from src.utils.security import SecurityDependency
 
 router = APIRouter(prefix="/payments", tags=["Payments"])
 
@@ -24,8 +25,9 @@ async def create_payment(
     payment_data: CreatePaymentDTO,
     session: SessionDependency,
     payment_service: PaymentServiceDependency,
-    api_key: Annotated[str, security],
+    security: SecurityDependency,
 ) -> PaymentResponse:
+    """Create a new payment or return an existing one based on the idempotency key. Requires API key authentication."""
     try:
         payment = await payment_service.create_payment(
             session=session,
@@ -44,14 +46,17 @@ async def get_payment(
     payment_id: UUID,
     session: SessionDependency,
     payment_service: PaymentServiceDependency,
-    api_key: Annotated[str, security],
+    security: SecurityDependency,
 ) -> PaymentDetailResponse:
+    """Get a payment by payment ID. Requires API key authentication."""
     try:
         payment = await payment_service.get_payment_by_id(
             session=session,
             payment_id=payment_id,
         )
         return payment
+    except PaymentNotFoundError as e:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
     except DatabaseError:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Database error"
