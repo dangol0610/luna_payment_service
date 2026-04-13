@@ -5,7 +5,6 @@ from loguru import logger
 
 from src.api.api_router import router as api_router
 from src.utils.database import db
-from src.utils.rabbitmq import publisher
 
 
 @asynccontextmanager

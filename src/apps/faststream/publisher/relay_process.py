@@ -3,15 +3,17 @@ import asyncio
 from faststream.rabbit import RabbitBroker
 from loguru import logger
 
+from src.apps.faststream.schemas import PaymentCreatedMessage
 from src.apps.outbox.repository import OutboxRepository
 from src.utils.database import db
+from src.utils.exceptions import DatabaseError
 
 
 async def start_relay_process(broker: RabbitBroker):
     """Starts the outbox relay process."""
     if db.session_factory is None:
         logger.exception("db.session_factory is not set")
-        raise ValueError("db.session_factory is not set")
+        raise DatabaseError("db.session_factory is not set")
     logger.info("Starting relay process")
     outbox_repo = OutboxRepository()
     while True:
@@ -21,7 +23,9 @@ async def start_relay_process(broker: RabbitBroker):
                 for message in pending:
                     try:
                         await broker.publish(
-                            message=message.payload,
+                            message=PaymentCreatedMessage(
+                                payment_id=message.payment_id
+                            ),
                             routing_key=message.event_type,
                         )
                         await outbox_repo.mark_published(

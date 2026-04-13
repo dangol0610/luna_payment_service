@@ -1,12 +1,21 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Header, status
+from fastapi import APIRouter, Header, HTTPException, status
+from fastapi.security import APIKeyHeader
 
-from src.apps.payment.schemas import CreatePaymentDTO, PaymentResponse
+from src.apps.payment.dependencies import PaymentServiceDependency
+from src.apps.payment.schemas import (
+    CreatePaymentDTO,
+    PaymentDetailResponse,
+    PaymentResponse,
+)
 from src.utils.dependencies import SessionDependency
+from src.utils.exceptions import DatabaseError
 
-router = APIRouter(prefix="/payments")
+router = APIRouter(prefix="/payments", tags=["Payments"])
+
+security = APIKeyHeader(name="X-API-Key")
 
 
 @router.post("/", status_code=status.HTTP_202_ACCEPTED)
@@ -14,10 +23,36 @@ async def create_payment(
     idempotency_key: Annotated[UUID, Header(alias="Idempotency-Key")],
     payment_data: CreatePaymentDTO,
     session: SessionDependency,
-):
-    pass
+    payment_service: PaymentServiceDependency,
+    api_key: Annotated[str, security],
+) -> PaymentResponse:
+    try:
+        payment = await payment_service.create_payment(
+            session=session,
+            idempotency_key=idempotency_key,
+            payment_data=payment_data,
+        )
+        return payment
+    except DatabaseError:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Database error"
+        )
 
 
 @router.get("/{payment_id}")
-async def get_payment(payment_id: str):
-    pass
+async def get_payment(
+    payment_id: UUID,
+    session: SessionDependency,
+    payment_service: PaymentServiceDependency,
+    api_key: Annotated[str, security],
+) -> PaymentDetailResponse:
+    try:
+        payment = await payment_service.get_payment_by_id(
+            session=session,
+            payment_id=payment_id,
+        )
+        return payment
+    except DatabaseError:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Database error"
+        )

@@ -1,9 +1,10 @@
 from datetime import datetime
 from decimal import Decimal
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from src.apps.payment.models import CurrencyEnum
+from src.apps.payment.models import CurrencyEnum, PaymentStatus
 
 
 class CreatePaymentDTO(BaseModel):
@@ -25,8 +26,18 @@ class CreatePaymentDTO(BaseModel):
 class PaymentResponse(BaseModel):
     """DTO for the payment response."""
 
-    id: str
-    status: str
+    id: UUID
+    status: PaymentStatus
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class PaymentDetailResponse(PaymentResponse):
+    """DTO for the payment detail response."""
+
+    amount: Decimal
+    currency: CurrencyEnum
+    description: str
+    webhook_url: str
+    meta: dict | None = None
