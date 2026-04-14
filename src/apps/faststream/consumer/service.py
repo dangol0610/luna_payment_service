@@ -4,6 +4,7 @@ from uuid import UUID
 
 from loguru import logger
 from sqlalchemy.ext.asyncio import AsyncSession
+from tenacity import RetryError
 
 from src.apps.faststream.consumer.webhook import WebhookService
 from src.apps.faststream.schemas import PaymentCreatedMessage
@@ -66,9 +67,13 @@ class PaymentConsumerService:
                 status=PaymentStatus.SUCCEEDED,
                 webhook_url=payment.webhook_url,
             )
-        except WebhookDeliveryError:
-            logger.exception(f"Webhook delivery failed for payment {msg.payment_id}")
-            raise
+        except RetryError:
+            logger.exception(
+                f"Webhook delivery failed for payment {msg.payment_id} after retries"
+            )
+            raise WebhookDeliveryError(
+                f"Webhook delivery failed for payment {msg.payment_id} after retries"
+            )
 
     async def mark_finally_failed(
         self, payment_id: UUID, session: AsyncSession

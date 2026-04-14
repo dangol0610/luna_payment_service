@@ -24,7 +24,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="Payment Service",
-    description="",
+    description="Service for processing payments",
     version="1.0",
     lifespan=lifespan,
 )

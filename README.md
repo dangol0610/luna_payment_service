@@ -1,4 +1,4 @@
-# Luna — Async Payment Processing Service
+# Luna Payment — Async Payment Processing Service
 
 Микросервис для асинхронной обработки платежей с гарантированной доставкой событий через Outbox pattern.
 
@@ -40,6 +40,7 @@
 - **Alembic** — миграции
 - **Pydantic v2** — валидация схем
 - **httpx** — отправка webhook уведомлений
+- **tenacity** — retry логика с экспоненциальной задержкой
 
 ## Запуск
 
@@ -194,12 +195,12 @@ src/
 │   └── faststream/
 │       ├── main.py                  # FastStream приложение
 │       ├── schemas.py               # Схемы сообщений
+│       ├── queues.py                # Конфигурация очередей (DLQ, quorum)
+│       ├── dependencies.py          # Общие DI зависимости для FastStream
 │       ├── consumer/
-│       │   ├── queues.py            # Конфигурация очередей
-│       │   ├── handler.py           # RabbitMQ subscriber
+│       │   ├── handler.py           # RabbitMQ subscriber + DLQ
 │       │   ├── service.py           # Логика обработки платежа
-│       │   ├── webhook.py           # Webhook отправка с retry
-│       │   └── dependencies.py      # DI для FastStream
+│       │   └── webhook.py           # Webhook отправка с tenacity retry
 │       └── publisher/
 │           └── relay_process.py     # Outbox → RabbitMQ relay
 ├── settings/

@@ -5,26 +5,28 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.apps.faststream.consumer.service import PaymentConsumerService
 from src.apps.faststream.consumer.webhook import WebhookService
+from src.apps.outbox.dependencies import get_outbox_repo
+from src.apps.outbox.repository import OutboxRepository
 from src.apps.payment.dependencies import get_payment_repo
 from src.apps.payment.repository import PaymentRepository
-from src.settings.settings import settings
 from src.utils.database import db
-
-"""
-Dependency injection for the payment consumer service.
-"""
 
 """
 Dependency injection for the payment repository.
 """
 PaymentRepoDep = Annotated[PaymentRepository, Depends(get_payment_repo)]
 
+"""
+Dependency injection for the outbox repository.
+"""
+OutboxRepoDep = Annotated[OutboxRepository, Depends(get_outbox_repo)]
+
 
 def get_webhook_service() -> WebhookService:
     """
     Dependency for the webhook service.
     """
-    return WebhookService(settings.WEBHOOK_MAX_RETRIES)
+    return WebhookService()
 
 
 """

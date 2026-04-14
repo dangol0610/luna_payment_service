@@ -3,8 +3,10 @@ import asyncio
 from aio_pika.exceptions import AMQPError
 from faststream.rabbit import RabbitBroker
 from loguru import logger
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.apps.faststream.schemas import PaymentCreatedMessage
+from src.apps.outbox.models import OutboxMessage
 from src.apps.outbox.repository import OutboxRepository
 from src.utils.database import db
 from src.utils.exceptions import DatabaseError
@@ -12,8 +14,11 @@ from src.utils.exceptions import DatabaseError
 """Relay process for publishing outbox messages to RabbitMQ."""
 
 
-async def start_relay_process(broker: RabbitBroker):
-    """Starts the outbox relay process."""
+async def start_relay_process(broker: RabbitBroker) -> None:
+    """
+    Starts the outbox relay process.
+    Its polling the outbox table for pending messages and publishes them to RabbitMQ.
+    """
     if db.session_factory is None:
         logger.exception("db.session_factory is not set")
         raise DatabaseError("db.session_factory is not set")
@@ -24,45 +29,54 @@ async def start_relay_process(broker: RabbitBroker):
             async with db.session_factory() as session:
                 pending = await outbox_repo.get_pending_messages(session)
                 for message in pending:
-                    try:
-                        await broker.publish(
-                            message=PaymentCreatedMessage(
-                                payment_id=message.payment_id
-                            ),
-                            routing_key=message.event_type,
-                        )
-                        await outbox_repo.mark_published(
-                            session=session,
-                            message_id=message.id,
-                        )
-                        await session.commit()
-                        logger.info(f"Published outbox message {message.id}")
-                    except (AMQPError, DatabaseError) as e:
-                        await session.rollback()
-                        logger.warning(
-                            f"Failed to publish outbox message {message.id}: {e}"
-                        )
-                    except Exception as e:
-                        if message.retry_count >= 2:
-                            await outbox_repo.mark_failed(
-                                session=session,
-                                message_id=message.id,
-                                error_msg=str(e),
-                            )
-                            await session.commit()
-                            logger.error(
-                                f"Failed to publish outbox message {message.id}: {e}, marking as failed"
-                            )
-                        else:
-                            await outbox_repo.increment_retry_count(
-                                session=session,
-                                message_id=message.id,
-                            )
-                            await session.commit()
-                            logger.info(
-                                f"Failed to publish outbox message {message.id}, retrying..."
-                            )
+                    await process_outbox_message(
+                        broker=broker,
+                        session=session,
+                        outbox_repo=outbox_repo,
+                        message=message,
+                    )
         except Exception as e:
             logger.critical(f"Outbox relay process critical error: {e}")
             await asyncio.sleep(5)
         await asyncio.sleep(1)
+
+
+async def process_outbox_message(
+    broker: RabbitBroker,
+    session: AsyncSession,
+    outbox_repo: OutboxRepository,
+    message: OutboxMessage,
+) -> None:
+    """
+    Process a single outbox message.
+    Publishes it to RabbitMQ and marks it as published.
+    On failure, gets back to the queue and retries up to 2 times.
+    """
+    try:
+        await broker.publish(
+            message=PaymentCreatedMessage(payment_id=message.payment_id),
+            routing_key=message.event_type,
+        )
+        await outbox_repo.mark_published(session=session, message_id=message.id)
+        await session.commit()
+        logger.info(f"Outbox message {message.id} published")
+    except (AMQPError, DatabaseError) as e:
+        await session.rollback()
+        logger.warning(f"Infra error for outbox message {message.id} : {e}")
+    except Exception as e:
+        try:
+            if message.retry_count >= 2:
+                await outbox_repo.mark_failed(
+                    session=session,
+                    message_id=message.id,
+                    error_msg=str(e),
+                )
+            else:
+                await outbox_repo.increment_retry_count(
+                    session=session,
+                    message_id=message.id,
+                )
+            await session.commit()
+        except DatabaseError:
+            await session.rollback()
+            logger.critical(f"DB error handling outbox {message.id}")

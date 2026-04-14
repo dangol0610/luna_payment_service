@@ -4,8 +4,8 @@ from faststream.rabbit import (
 )
 from loguru import logger
 
-from src.apps.faststream.consumer.dependencies import PaymentConsumerDep, SessionDep
-from src.apps.faststream.consumer.queues import dlq, dlx, payment_created
+from src.apps.faststream.dependencies import PaymentConsumerDep, SessionDep
+from src.apps.faststream.queues import dlq, dlx, payment_created
 from src.apps.faststream.schemas import PaymentCreatedMessage
 from src.utils.exceptions import (
     DatabaseError,
@@ -15,15 +15,15 @@ from src.utils.exceptions import (
 )
 
 """Router for the payment consumer."""
-payments_consumer_router = RabbitRouter()
+payments_router = RabbitRouter()
 
 
-@payments_consumer_router.subscriber(
+@payments_router.subscriber(
     queue=payment_created,
 )
 async def handle_payment_created(
-    msg: PaymentCreatedMessage,
-    message: RabbitMessage,
+    message_payload: PaymentCreatedMessage,
+    raw_message: RabbitMessage,
     payment_consumer: PaymentConsumerDep,
     session: SessionDep,
 ):
@@ -32,19 +32,23 @@ async def handle_payment_created(
     Skip if the payment is not found. Retry on ProcessingError. Sent to DLQ after max retries.
     """
     try:
-        await payment_consumer.payment_process(msg=msg, session=session)
+        await payment_consumer.payment_process(msg=message_payload, session=session)
     except PaymentNotFoundError:
-        logger.warning(f"Payment not found: {msg.payment_id}, skipping")
+        logger.warning(f"Payment not found: {message_payload.payment_id}, skipping")
     except PaymentProcessingError:
-        await message.nack()
+        await raw_message.nack()
     except WebhookDeliveryError:
-        logger.exception(f"Webhook delivery failed for payment {msg.payment_id}")
+        logger.exception(
+            f"Webhook delivery failed for payment {message_payload.payment_id}"
+        )
     except DatabaseError:
-        logger.exception(f"Database error while processing payment {msg.payment_id}")
-        await message.nack()
+        logger.exception(
+            f"Database error while processing payment {message_payload.payment_id}"
+        )
+        await raw_message.nack()
 
 
-@payments_consumer_router.subscriber(queue=dlq, exchange=dlx)
+@payments_router.subscriber(queue=dlq, exchange=dlx)
 async def handle_dlq(
     msg: PaymentCreatedMessage,
     payment_consumer: PaymentConsumerDep,

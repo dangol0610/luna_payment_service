@@ -5,7 +5,7 @@ from faststream import FastStream
 from faststream.rabbit import RabbitBroker
 from loguru import logger
 
-from src.apps.faststream.consumer.handler import payments_consumer_router
+from src.apps.faststream.consumer.handler import payments_router
 from src.apps.faststream.publisher.relay_process import start_relay_process
 from src.settings.settings import settings
 from src.utils.database import db
@@ -22,7 +22,7 @@ broker = RabbitBroker(
     reconnect_interval=5,
 )
 
-broker.include_router(payments_consumer_router)
+broker.include_router(payments_router)
 
 
 @asynccontextmanager
