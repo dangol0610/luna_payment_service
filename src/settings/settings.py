@@ -24,6 +24,7 @@ class Settings(BaseSettings):
     RABBITMQ_PORT: int = Field(default=5672)
     RABBITMQ_USER: str = Field(default="guest")
     RABBITMQ_PASSWORD: str = Field(default="guest")
+    MESSAGE_PUBLISH_MAX_RETRIES: int = Field(default=3)
     MESSAGE_CONSUME_MAX_RETRIES: int = Field(default=3)
 
     # API settings

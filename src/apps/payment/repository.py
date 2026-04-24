@@ -1,6 +1,7 @@
 from uuid import UUID
 
-from sqlalchemy import func, insert, select, update
+from sqlalchemy import func, select, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -17,7 +18,7 @@ class PaymentRepository:
         session: AsyncSession,
         payment_data: CreatePaymentDTO,
         idempotency_key: UUID,
-    ) -> Payment:
+    ) -> Payment | None:
         """Create a new payment."""
         try:
             stmt = (
@@ -30,12 +31,13 @@ class PaymentRepository:
                     meta=payment_data.meta,
                     idempotency_key=idempotency_key,
                 )
+                .on_conflict_do_nothing(index_elements=[Payment.idempotency_key])
                 .returning(Payment)
             )
             result = await session.execute(stmt)
         except SQLAlchemyError:
             raise DatabaseError
-        return result.scalar_one()
+        return result.scalar_one_or_none()
 
     async def get_payment_by_id(
         self,

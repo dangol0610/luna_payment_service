@@ -10,6 +10,7 @@ from tenacity import (
 )
 
 from src.apps.payment.models import PaymentStatus
+from src.settings.settings import settings
 
 
 class WebhookService:
@@ -18,14 +19,14 @@ class WebhookService:
     """
 
     @retry(
-        stop=stop_after_attempt(3),
+        stop=stop_after_attempt(settings.WEBHOOK_MAX_RETRIES),
         wait=wait_exponential(multiplier=1, min=1, max=10),
         retry=retry_if_exception_type((httpx.RequestError, httpx.HTTPStatusError)),
     )
     async def send(self, payment_id: UUID, status: PaymentStatus, webhook_url: str):
         """
         Sends a webhook for the given payment status update.
-        Retries up to 3 times with exponential backoff.
+        Retries up to WEBHOOK_MAX_RETRIES times with exponential backoff.
         Retry if status is not 2XX and if the request fails.
 
         Args:

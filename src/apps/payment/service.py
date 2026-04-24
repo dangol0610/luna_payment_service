@@ -28,19 +28,27 @@ class PaymentService:
     ) -> PaymentResponse:
         """Create a new payment or return an existing one based on the idempotency key."""
         try:
-            existing_payment = await self.payment_repo.get_payment_by_idempotency_key(
-                session=session,
-                idempotency_key=idempotency_key,
-            )
-            if existing_payment:
-                logger.info(f"Payment found by idempotency_key: {existing_payment.id}")
-                return PaymentResponse.model_validate(existing_payment)
-
             payment = await self.payment_repo.create_payment(
                 session=session,
                 payment_data=payment_data,
                 idempotency_key=idempotency_key,
             )
+            if not payment:
+                existing_payment = (
+                    await self.payment_repo.get_payment_by_idempotency_key(
+                        session=session,
+                        idempotency_key=idempotency_key,
+                    )
+                )
+                if existing_payment:
+                    logger.info(
+                        f"Payment found by idempotency_key: {existing_payment.id}"
+                    )
+                    return PaymentResponse.model_validate(existing_payment)
+                else:
+                    raise DatabaseError(
+                        "Error creating payment, no existing payment found"
+                    )
             logger.info(f"Payment created: {payment.id}")
 
             outbox_message = await self.outbox_repo.create_outbox_message(

@@ -1,6 +1,5 @@
 import asyncio
 
-from aio_pika.exceptions import AMQPError
 from faststream.rabbit import RabbitBroker
 from loguru import logger
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -8,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.apps.faststream.schemas import PaymentCreatedMessage
 from src.apps.outbox.models import OutboxMessage
 from src.apps.outbox.repository import OutboxRepository
+from src.settings.settings import settings
 from src.utils.database import db
 from src.utils.exceptions import DatabaseError
 
@@ -50,7 +50,7 @@ async def process_outbox_message(
     """
     Process a single outbox message.
     Publishes it to RabbitMQ and marks it as published.
-    On failure, gets back to the queue and retries up to 2 times.
+    On failure, gets back to the queue and retries up to MESSAGE_PUBLISH_MAX_RETRIES times.
     """
     try:
         await broker.publish(
@@ -60,12 +60,11 @@ async def process_outbox_message(
         await outbox_repo.mark_published(session=session, message_id=message.id)
         await session.commit()
         logger.info(f"Outbox message {message.id} published")
-    except (AMQPError, DatabaseError) as e:
-        await session.rollback()
-        logger.warning(f"Infra error for outbox message {message.id} : {e}")
     except Exception as e:
         try:
-            if message.retry_count >= 2:
+            await session.rollback()
+            logger.warning(f"Error for outbox message {message.id} : {e}")
+            if message.retry_count + 1 >= settings.MESSAGE_PUBLISH_MAX_RETRIES:
                 await outbox_repo.mark_failed(
                     session=session,
                     message_id=message.id,

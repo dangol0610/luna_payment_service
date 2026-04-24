@@ -41,6 +41,7 @@ async def handle_payment_created(
         logger.exception(
             f"Webhook delivery failed for payment {message_payload.payment_id}"
         )
+        await raw_message.nack()
     except DatabaseError:
         logger.exception(
             f"Database error while processing payment {message_payload.payment_id}"
